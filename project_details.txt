@@ -1,0 +1,120 @@
+================================================================================
+PROJECT REPORT: REAL-TIME ABNORMAL EVENTS DETECTION AND TRACKING IN SURVEILLANCE
+================================================================================
+
+1. INTRODUCTION & OVERVIEW
+--------------------------
+Modern security infrastructure relies heavily on video surveillance to monitor public 
+spaces, hospitals, and restricted industrial sites. However, manual monitoring is 
+highly inefficient, error-prone, and suffers from human fatigue. Real-time automatic 
+detection and tracking of anomalous behaviors—such as violence, falls, choking, 
+sudden running, camera tampering, and restricted area intrusions—is critical for 
+minimizing emergency response times and ensuring safety.
+
+This project implements an automated, real-time surveillance system that detects 
+and tracks abnormal events. The project encompasses two major implementations:
+  * A modern Python-based system powered by YOLOv8-Pose estimation and a PyQt6 GUI.
+  * A C#/.NET system utilizing Motion Influence Maps (MIM), optical flow, and 
+    machine learning classifiers (SVM, KNN, Random Forest, HMMs).
+
+2. CORE ANOMALY DETECTORS
+-------------------------
+The system features dedicated detectors designed to run concurrently on live camera feeds:
+
+  A. Violence & Fighting Detector
+     Detects physical altercations (assault, punching, fighting) by analyzing three
+     distinct signals:
+       - Wrist and elbow displacement velocities.
+       - Chaos score: Circular standard deviation of limb movement direction angles 
+         across consecutive frames. High chaos indicates erratic, violent movement.
+       - Dense Farneback optical flow magnitude inside the person's bounding box.
+     Proximity analysis triggers a "Fighting" alert if multiple individuals interact 
+     violently within a close distance.
+
+  B. Fall & Lying Down Detector
+     Identifies when a subject falls or lies down by combining:
+       - Bounding-box aspect ratio (width vs. height).
+       - Spine angle: The orientation of the shoulder-to-hip midpoint vector.
+       - Head-to-hip alignment: Vertical displacement between the head and hips.
+       - Posture transition tracking: Tracks historical state changes (upright to lying)
+         to distinguish a sudden fall from a person who was already lying down.
+
+  C. Choking Detector
+     Monitors potential throat clutching/choking by checking the spatial proximity 
+     between a person's wrists and their throat region:
+       - Neck position is estimated as the midpoint of the left/right shoulders.
+       - Distances are normalized by the shoulder width for scale invariance.
+       - An upright posture check prevents false positives from sleeping or lying positions.
+
+  D. Running Detector
+     Identifies suspicious running or fleeing behavior by tracking:
+       - Target velocity vectors computed by the linear assignment tracker.
+       - Target acceleration over a multi-frame window.
+       - Ankle stride frequency estimated via zero-crossing rate analysis of ankle 
+         Y-axis oscillations.
+
+  E. Camera Covering (Tampering) Detector
+     Detects camera lens obstruction (using hands, cloth, or spray paint) by analyzing:
+       - Average frame brightness drops.
+       - Blur score (variance of the Laplacian) indicating loss of texture.
+       - Edge density (Canny edge ratio) indicating solid blockages.
+       - Color uniformity (average channel standard deviation).
+     The detector automatically calibrates a baseline from initial frames to adjust
+     to different lighting environments.
+
+  F. Restricted Area Motion Detector
+     Detects unauthorized entry or motion after-hours:
+       - Background subtraction using MOG2 (Mixture of Gaussians).
+       - Morphological filtering (erosion/dilation) to filter noise.
+       - Region of Interest (ROI) masking.
+       - Contour area thresholding to flag significant movement.
+
+3. TECH STACK & SYSTEM ARCHITECTURE
+-----------------------------------
+The core system is written in Python 3.8+ and uses the following dependencies:
+  * Deep Learning / Object Detection: Ultralytics YOLOv8-Pose, PyTorch, Torchvision
+  * Computer Vision / Image Processing: OpenCV (cv2), Pillow
+  * Scientific Computing: NumPy, SciPy
+  * GUI & Presentation: PyQt6
+  * State Tracking: Lapx (Linear Assignment Tracking)
+  * Database & Logging: SQLite, SQLAlchemy
+  * Alert Systems: Pygame (Audio Alarm playbacks)
+
+A PyQt6 GUI serves as the monitoring station. It handles:
+  1. Live video stream selection (webcams, IP RTSP streams, or recorded files).
+  2. Individual configuration toggle switches for each anomaly detector.
+  3. Interactive Region of Interest (ROI) drawing on the screen.
+  4. Real-time alert logging with timestamp, confidence, and type of abnormal behavior.
+  5. Snapshot saving and video recording of detected abnormal events.
+
+4. MATHEMATICAL FORMULATIONS & LOGIC
+-------------------------------------
+  * Chaos Score (Violence):
+    Let \theta_t be the angle of displacement for a limb keypoint from frame t-1 to t.
+    We compute the circular mean vector length (R_bar):
+      R_bar = \sqrt{ (\sum \sin\theta)^2 + (\sum \cos\theta)^2 } / N
+    The circular standard deviation is computed as:
+      \sigma = \sqrt{ -2 \ln(R_bar) }
+    High values of \sigma indicate non-linear, chaotic joint movements typical of fights.
+
+  * Stride Frequency (Running):
+    The vertical oscillation of the ankle joint y(t) is centered by subtracting the mean.
+    Zero-crossings (Z) are counted over a window of length T. The stride frequency (F) is:
+      F = (Z / 2) / T (Hz)
+
+  * Motion Influence Map (C# Legacy Version):
+    Optical flows are computed for pixel-level blocks. The influence weight (I) between two
+    blocks B_i and B_j is determined by distance, movement speed, and direction vector alignment.
+    K-Means clustering establishes the codebook of normal patterns. Test sequences are classified
+    as anomalies if their Euclidean distance to the nearest normal cluster center exceeds a threshold.
+
+5. CONCLUSIONS & FUTURE WORK
+----------------------------
+Combining deep skeletal pose estimation with lightweight heuristic-based joint dynamics 
+enables high-precision anomaly detection with minimal latency, suitable for edge devices.
+Future upgrades will involve:
+  * Deep Person Re-Identification (Re-ID) to trace individuals across non-overlapping 
+    multi-camera systems.
+  * Crowd panic/stampede detection using optical flow vectors and density analysis.
+  * Migration of the desktop PyQt6 GUI to a cloud-based web application (React/Django).
+================================================================================
