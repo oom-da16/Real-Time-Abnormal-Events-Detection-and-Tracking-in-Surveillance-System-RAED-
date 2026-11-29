@@ -4,7 +4,7 @@ The main abnormal behaviors that this project can detect are: Violence, covering
 
 This isn't all Content Project, This Overview about Project.
 
-The Project In case of Zip.file exceeds 1GB 😂
+The Project In case of Zip.file exceeds 25GB 😂
 
 
 For More Info about Project, Contact me 
